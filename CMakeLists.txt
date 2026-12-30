@@ -1,10 +1,22 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(7zip-phar-plugin LANGUAGES CXX)
+# Always 0.0.0 in the repository: the actual version is set when building the releases
+set(PLUGIN_VERSION "0.0.0" CACHE STRING "Version of the plugin (major.minor.patch)")
+if(NOT PLUGIN_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR "Invalid PLUGIN_VERSION: ${PLUGIN_VERSION}")
+endif()
+
+project(7zip-phar-plugin
+    VERSION ${PLUGIN_VERSION}
+    HOMEPAGE_URL https://github.com/mlocati/7zip-phar-plugin
+    LANGUAGES CXX RC
+)
 
 if(NOT MSVC)
     message(FATAL_ERROR "Only MSVC is supported")
 endif()
+
+configure_file(src/version.rc.in version.rc @ONLY)
 
 add_library(phar MODULE
     src/Handler.cpp
@@ -12,6 +24,7 @@ add_library(phar MODULE
     src/Phar.h
     src/SevenZip.h
     src/phar.def
+    "${CMAKE_CURRENT_BINARY_DIR}/version.rc"
 )
 target_compile_features(phar PRIVATE cxx_std_17)
 target_compile_definitions(phar PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)

@@ -33,6 +33,8 @@ cmake --build build --config Release
 
 Use `-A Win32` or `-A ARM64` for the other architectures: it must be the same as the one of 7-Zip.
 
+The version of the DLL is `0.0.0`, unless you specify it with `-D PLUGIN_VERSION=1.2.3` in the first command.
+
 ## Install
 
 Copy `build\Release\phar.dll` to the `Formats` directory in the 7-Zip installation directory (create it if it doesn't exist), then restart 7-Zip.

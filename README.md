@@ -4,8 +4,6 @@
 
 Lets [7-Zip](https://www.7-zip.org/) for Windows list, test and extract PHP `.phar` archives (read-only).
 
-**Status: draft.**
-
 ## What works
 
 - Native phars, with entries that are uncompressed, gz-compressed or bz2-compressed
@@ -24,6 +22,12 @@ The other kinds of phar are handled by 7-Zip itself:
 - Phars whose stub is larger than 16 MB are not recognized
 - Archives can't be created or modified
 
+## Install
+
+1. Download the [latest release](https://github.com/mlocati/7zip-phar-plugin/releases/latest) for the architecture of your 7-Zip (`x64`, `x86` or `arm64`)
+2. Copy `phar.dll` to the `Formats` directory in the 7-Zip installation directory (e.g. `C:\Program Files\7-Zip\Formats`), creating it if it doesn't exist
+3. Restart 7-Zip
+
 ## Build
 
 You need Visual Studio 2022 or later, and CMake 3.20 or later:
@@ -36,10 +40,6 @@ cmake --build build --config Release
 Use `-A Win32` or `-A ARM64` for the other architectures: it must be the same as the one of 7-Zip.
 
 The version of the DLL is `0.0.0`, unless you specify it with `-D PLUGIN_VERSION=1.2.3` in the first command.
-
-## Install
-
-Copy `build\Release\phar.dll` to the `Formats` directory in the 7-Zip installation directory (create it if it doesn't exist), then restart 7-Zip.
 
 ## Test
 

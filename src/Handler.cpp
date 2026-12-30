@@ -280,9 +280,14 @@ namespace
                         }
                         break;
                     case ItemProp::MTime:
-                        setUnixTime(prop, entry.timestamp);
+                        if (!entry.isStub) {
+                            setUnixTime(prop, entry.timestamp);
+                        }
                         break;
                     case ItemProp::PosixAttrib: {
+                        if (entry.isStub) {
+                            break;
+                        }
                         constexpr UINT32 directory = 0040000, regularFile = 0100000;
                         const UINT32 permissions = entry.flags & PharEntry::PermissionsMask;
                         // Like PHP does
@@ -290,7 +295,7 @@ namespace
                         break;
                     }
                     case ItemProp::CRC:
-                        if (!entry.isDir) {
+                        if (!entry.isDir && !entry.isStub) {
                             set(prop, entry.crc);
                         }
                         break;
@@ -421,7 +426,7 @@ namespace
             std::wstring result;
             for (const uint32_t compression : {0u, PharEntry::Gz, PharEntry::Bz2}) {
                 const auto entry = std::find_if(phar.entries.begin(), phar.entries.end(), [&](const PharEntry& e) {
-                    return !e.isDir && e.compression() == compression;
+                    return !e.isDir && !e.isStub && e.compression() == compression;
                 });
                 if (entry != phar.entries.end()) {
                     result += (result.empty() ? L"" : L" ") + methodName(*entry);
@@ -508,7 +513,7 @@ namespace
                 result = OperationResult::UnexpectedEnd;
             } else if (hr != S_OK || out->written != entry.size) {
                 result = OperationResult::DataError;
-            } else if (out->finalCrc() != entry.crc) {
+            } else if (!entry.isStub && out->finalCrc() != entry.crc) {
                 result = OperationResult::CRCError;
             }
             return S_OK;

@@ -7,6 +7,7 @@ Lets [7-Zip](https://www.7-zip.org/) for Windows list, test and extract PHP `.ph
 ## What works
 
 - Native phars, with entries that are uncompressed, gz-compressed or bz2-compressed
+- The stub, shown as `.phar\stub.php` (that's the name used by tar-based and zip-based phars)
 - Check of the CRC of the entries, and of the MD5, SHA-1, SHA-256 and SHA-512 signatures
 
 The other kinds of phar are handled by 7-Zip itself:
@@ -17,7 +18,7 @@ The other kinds of phar are handled by 7-Zip itself:
 ## Limitations
 
 - OpenSSL signatures are not verified: they are reported as `NOT VERIFIED` in the archive properties
-- The stub and the metadata are not shown
+- The metadata is not shown
 - Phars whose stub is larger than 16 MB are not recognized
 - Archives can't be created or modified
 

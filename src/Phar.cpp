@@ -209,6 +209,16 @@ namespace
         return true;
     }
 
+    PharEntry stubEntry(uint32_t size)
+    {
+        PharEntry entry;
+        // Same name used by PHP in the tar and zip based phars
+        entry.name = ".phar/stub.php";
+        entry.size = entry.packSize = size;
+        entry.isStub = true;
+        return entry;
+    }
+
     std::optional<std::vector<uint8_t>> hashStart(Reader& reader, uint64_t length, const wchar_t* algorithm, size_t digestSize)
     {
         BCRYPT_ALG_HANDLE provider = nullptr;
@@ -322,6 +332,7 @@ bool readPhar(IInStream* stream, Phar& phar)
         || !parseManifest(manifest, phar, flags)) {
         return false;
     }
+    phar.entries.insert(phar.entries.begin(), stubEntry(static_cast<uint32_t>(*manifestOffset)));
     if (flags & HasSignature) {
         checkSignature(reader, phar);
     }

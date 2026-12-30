@@ -21,6 +21,7 @@ struct PharEntry
     uint32_t flags = 0;
     uint64_t offset = 0;
     bool isDir = false;
+    bool isStub = false;
 
     uint32_t compression() const { return flags & CompressionMask; }
 };

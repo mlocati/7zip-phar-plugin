@@ -139,7 +139,7 @@ function checkValid(string $archive, string ...$expectedInListing): void
     check($exitCode === 0, 'extraction failed', $output);
     $expectedTree = $contents + ['emptydir' => null, 'src' => null, 'src/Deep' => null, 'src/Deep/Er' => null, 'unicode' => null];
     ksort($expectedTree);
-    // Tar and zip based phars store there the stub, the signature, ...
+    // The stub, and in tar and zip based phars also the signature, the metadata, ...
     $tree = array_filter($tree, static fn (string $name) => $name !== '.phar' && !str_starts_with($name, '.phar/'), ARRAY_FILTER_USE_KEY);
     check($tree === $expectedTree, 'extracted files differ', implode("\n", array_keys($tree)));
 }
@@ -165,6 +165,15 @@ $tests = [
         $p['random.bin']->compress(Phar::BZ2);
     }), $isPhar, 'Method = Store Deflate BZip2'),
     'custom stub' => static fn () => checkValid(build('stub', static fn (Phar $p) => $p->setStub("#!/usr/bin/env php\n<?php\n// " . str_repeat('x', 300000) . "\n__halt_compiler(); ?>")), $isPhar),
+    'stub is shown' => static function (): void {
+        foreach (['default' => null, 'custom' => "#!/usr/bin/env php\n<?php echo 'perché';\n__HALT_COMPILER(); ?>"] as $name => $stub) {
+            $path = build("show-stub-{$name}", static fn (Phar $p) => $stub === null ? $p->compressFiles(Phar::GZ) : $p->setStub($stub));
+            [$exitCode, $output, $tree] = extractAll($path);
+            check($exitCode === 0 && $tree['.phar/stub.php'] === (new Phar($path))->getStub(), "wrong {$name} stub", $output);
+        }
+        [, $output] = sevenZip('l', '-slt', $path);
+        check((bool) preg_match('/^Path = \.phar\\\\stub\.php\r?$/m', $output), 'stub not listed', $output);
+    },
     'token across chunks' => static function () use ($isPhar): void {
         foreach ([262144 - 9, 262144 - 17, 262144] as $offset) {
             checkValid(build("chunk{$offset}", static fn (Phar $p) => $p->setStub('<?php ' . str_repeat(' ', $offset - 6) . '__HALT_COMPILER(); ?>')), $isPhar);
@@ -184,7 +193,7 @@ $tests += [
     'unsigned' => static function () use ($tmp, $isPhar): void {
         file_put_contents("{$tmp}\\unsigned.phar", rawPhar(['a/b.txt' => 'test']));
         [$exitCode, $output, $tree] = extractAll("{$tmp}\\unsigned.phar");
-        check($exitCode === 0 && $tree === ['a' => null, 'a/b.txt' => 'test'], 'extraction failed', $output);
+        check($exitCode === 0 && $tree === ['.phar' => null, '.phar/stub.php' => "<?php __HALT_COMPILER(); ?>\r\n", 'a' => null, 'a/b.txt' => 'test'], 'extraction failed', $output);
         [, $output] = sevenZip('l', '-slt', "{$tmp}\\unsigned.phar");
         check(str_contains($output, $isPhar) && str_contains($output, 'not signed'), 'wrong listing', $output);
     },
@@ -192,7 +201,7 @@ $tests += [
         foreach (['<?php __HALT_COMPILER();', '<?php __HALT_COMPILER(); ?>', "<?php __HALT_COMPILER();\n?>\n"] as $i => $stub) {
             file_put_contents("{$tmp}\\stub-end-{$i}.phar", rawPhar(['a.txt' => 'test'], $stub));
             [$exitCode, $output, $tree] = extractAll("{$tmp}\\stub-end-{$i}.phar");
-            check($exitCode === 0 && $tree === ['a.txt' => 'test'], "extraction failed for stub {$i}", $output);
+            check($exitCode === 0 && $tree === ['.phar' => null, '.phar/stub.php' => $stub, 'a.txt' => 'test'], "extraction failed for stub {$i}", $output);
         }
     },
     'without extension' => static fn () => checkValid(alter(build('noext'), 'noext', static fn (string $s) => $s), $isPhar),
@@ -227,7 +236,7 @@ $tests += [
     'path traversal' => static function () use ($tmp): void {
         file_put_contents("{$tmp}\\traversal.phar", rawPhar(['../../evil1.txt' => 'x', '..\..\evil2.txt' => 'x', 'C:/evil3.txt' => 'x', '/evil4.txt' => 'x']));
         [, $output, $tree] = extractAll("{$tmp}\\traversal.phar");
-        check(count(array_filter($tree, 'is_string')) === 4, 'some files are outside of the destination directory', $output . implode("\n", array_keys($tree)));
+        check(count(array_filter($tree, 'is_string')) === 5, 'some files are outside of the destination directory', $output . implode("\n", array_keys($tree)));
     },
     'not a phar' => static function () use ($tmp): void {
         file_put_contents("{$tmp}\\no.phar", "<?php\necho 'no';\n");

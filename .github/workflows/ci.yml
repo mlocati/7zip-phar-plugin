@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: windows-latest
+            installer: 7z*-x64.exe
+          - arch: Win32
+            os: windows-latest
+            installer: 7z[0-9][0-9][0-9][0-9].exe
+          - arch: ARM64
+            os: windows-11-arm
+            installer: 7z*-arm64.exe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure
+        run: cmake -S . -B build -A ${{ matrix.arch }}
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: bz2, openssl, zlib
+          ini-values: phar.readonly=0
+          coverage: none
+
+      # The architecture of 7-Zip must be the same as the one of the plugin
+      - name: Download 7-Zip
+        run: gh release download --repo ip7z/7zip --pattern "${{ matrix.installer }}" --output 7zip.exe
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Extract 7-Zip
+        run: 7z x 7zip.exe -o7zip
+        working-directory: ${{ runner.temp }}
+
+      - name: Test
+        run: php tests/run.php build/Release/phar.dll "${{ runner.temp }}\7zip"
+
+      - name: Upload the DLL
+        uses: actions/upload-artifact@v7
+        with:
+          name: phar-${{ matrix.arch }}
+          path: build/Release/phar.dll
+          if-no-files-found: error

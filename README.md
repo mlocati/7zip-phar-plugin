@@ -1,5 +1,7 @@
 # Phar plugin for 7-Zip
 
+[![CI](https://github.com/mlocati/7zip-phar-plugin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mlocati/7zip-phar-plugin/actions/workflows/ci.yml?query=branch%3Amain)
+
 Lets [7-Zip](https://www.7-zip.org/) for Windows list, test and extract PHP `.phar` archives (read-only).
 
 **Status: draft.**

@@ -16,6 +16,11 @@ if(NOT MSVC)
     message(FATAL_ERROR "Only MSVC is supported")
 endif()
 
+set(COPYRIGHT_YEARS 2026)
+string(TIMESTAMP CURRENT_YEAR "%Y" UTC)
+if(CURRENT_YEAR GREATER COPYRIGHT_YEARS)
+    string(APPEND COPYRIGHT_YEARS "-${CURRENT_YEAR}")
+endif()
 configure_file(src/version.rc.in version.rc @ONLY)
 
 add_library(phar MODULE

@@ -1,0 +1,98 @@
+name: Release
+
+run-name: Release ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release (for example 1.2.3)
+        required: true
+        type: string
+
+concurrency: release
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the version
+        run: |
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo '::error::The version must be in the format <number>.<number>.<number>'
+            exit 1
+          fi
+
+      - name: Check the branch
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo '::error::Releases can only be created from the main branch'
+            exit 1
+          fi
+
+      # With an existing tag, gh would create the release from the commit of that tag
+      - name: Check that the tag does not exist
+        run: |
+          tag="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$VERSION" --jq ".[] | select(.ref == \"refs/tags/$VERSION\") | .ref")"
+          if [ -n "$tag" ]; then
+            echo "::error::The tag $VERSION already exists"
+            exit 1
+          fi
+
+      - name: Check that the CI is green
+        run: |
+          state="$(gh run list --workflow ci.yml --event push --branch main --commit "$GITHUB_SHA" --limit 1 --json status,conclusion --jq '.[] | "\(.status) \(.conclusion)"')"
+          if [ "$state" != 'completed success' ]; then
+            echo "::error::The CI is not green for the commit $GITHUB_SHA (state: ${state:-never executed})"
+            exit 1
+          fi
+
+  build:
+    name: Build
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ inputs.version }}
+
+  release:
+    name: Release ${{ inputs.version }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the DLLs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: phar-*
+          path: artifacts
+
+      - name: Create the archives
+        run: |
+          mkdir assets
+          zip -j "assets/7zip-phar-plugin-$VERSION-x64.zip" artifacts/phar-x64/phar.dll LICENSE
+          zip -j "assets/7zip-phar-plugin-$VERSION-x86.zip" artifacts/phar-Win32/phar.dll LICENSE
+          zip -j "assets/7zip-phar-plugin-$VERSION-arm64.zip" artifacts/phar-ARM64/phar.dll LICENSE
+
+      - name: Create the release
+        run: gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes assets/*.zip

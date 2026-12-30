@@ -1,0 +1,4 @@
+EXPORTS
+    CreateObject PRIVATE
+    GetNumberOfFormats PRIVATE
+    GetHandlerProperty2 PRIVATE
